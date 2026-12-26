@@ -1,0 +1,11 @@
+# Upload only the website. Everything else stays on this computer,
+# including meromiti-key.txt.
+/*
+!/index.html
+!/style.css
+!/script.js
+!/nepali-date.js
+!/holidays.js
+!/calendar-updates.js
+!/holidays-LICENSE.txt
+!/fonts

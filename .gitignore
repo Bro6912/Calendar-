@@ -1,0 +1,10 @@
+# Your private Mero Miti API key. Never publish this.
+meromiti-key.txt
+.env*
+
+calendar-updates.js.new
+.vercel
+.vscode/
+node_modules/
+Thumbs.db
+.DS_Store

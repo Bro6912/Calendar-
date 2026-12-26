@@ -1,0 +1,431 @@
+/* Mukta draws the Nepali letters and numbers only. English keeps its own font. */
+@font-face {
+  font-family: "Mukta Nepali";
+  src: url("fonts/mukta-devanagari-300-normal.woff2") format("woff2");
+  font-weight: 300;
+  unicode-range: U+0900-097F;
+}
+@font-face {
+  font-family: "Mukta Nepali";
+  src: url("fonts/mukta-devanagari-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  unicode-range: U+0900-097F;
+}
+@font-face {
+  font-family: "Mukta Nepali";
+  src: url("fonts/mukta-devanagari-600-normal.woff2") format("woff2");
+  font-weight: 600 700;
+  unicode-range: U+0900-097F;
+}
+
+/* A quiet, near-monochrome palette, so the events carry the color.
+   Change the look from here. Event colors are mixed from --c, which
+   script.js sets on each event. */
+
+:root {
+  --paper: #f4f5f6;
+  --cell: #ffffff;
+  --cell-out: #eceef0;
+  --ink: #24282d;
+  --ink-soft: #636a73;
+  --line: #d5d9de;
+  --pad: #ffffff;        /* date sheet */
+  --pad-dark: #e3e6e9;   /* its top strip */
+  --accent: #2f353c;     /* today, selected day, main buttons */
+  --accent-dark: #14171a;
+  --accent-ink: #ffffff;
+  --danger: #a8484c;     /* Saturdays in BS, delete, errors */
+  --bar-l: 0.74;
+  --chip-l: 0.94;  --chip-c: 0.035;
+  --chip-ink-l: 0.37; --chip-ink-c: 0.07;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --paper: #17191c;
+  --cell: #212428;
+  --cell-out: #1b1e21;
+  --ink: #e8eaed;
+  --ink-soft: #a2a9b2;
+  --line: #3b4047;
+  --pad: #212428;
+  --pad-dark: #2e3238;
+  --accent: #dfe3e8;
+  --accent-dark: #ffffff;
+  --accent-ink: #1b1e21;
+  --danger: #e59a9c;
+  --chip-l: 0.36;  --chip-c: 0.045;
+  --chip-ink-l: 0.93; --chip-ink-c: 0.03;
+  color-scheme: dark;
+}
+
+/* Each calendar has its own color: slate blue for AD, ochre for BS.
+   script.js sets data-system when you switch. */
+
+[data-system="ad"] {
+  --paper: #f1f4f8;
+  --cell-out: #e6ebf2;
+  --line: #ced7e2;
+  --pad-dark: #d6e0ec;
+  --accent: #3d5f85;
+  --accent-dark: #2c4766;
+}
+[data-system="bs"] {
+  --paper: #f8f5ef;
+  --cell-out: #f0eadf;
+  --line: #e0d7c6;
+  --pad-dark: #ecdfc6;
+  --accent: #85591c;
+  --accent-dark: #664313;
+}
+[data-theme="dark"][data-system="ad"] {
+  --paper: #14181d;
+  --cell-out: #191e24;
+  --line: #38424e;
+  --pad-dark: #2a3644;
+  --accent: #a5c3e4;
+  --accent-dark: #c5daf0;
+}
+[data-theme="dark"][data-system="bs"] {
+  --paper: #1a1815;
+  --cell-out: #1f1d19;
+  --line: #48412f;
+  --pad-dark: #40372a;
+  --accent: #e2bf83;
+  --accent-dark: #f0d5a6;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 1rem/1.45 "Mukta Nepali", Bahnschrift, "DIN Alternate", "Avenir Next", "Segoe UI", "Nirmala UI", "Noto Sans Devanagari", system-ui, sans-serif;
+}
+
+h1, h2, p, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+.app {
+  display: grid;
+  grid-template-columns: minmax(17rem, 21rem) minmax(0, 1fr);
+  gap: 2rem;
+  min-height: 100vh;
+  padding: 1.75rem;
+}
+
+/* ---------- Tear-off sheet ---------- */
+
+.sheet {
+  position: sticky;
+  top: 1.75rem;
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 3.5rem);
+  min-height: 32rem;
+  overflow: hidden;
+  border-radius: 6px 6px 22px 6px;
+  background: var(--pad);
+}
+
+.binding {
+  flex: none;
+  height: 2.5rem;
+  background:
+    radial-gradient(circle at center, var(--paper) 0.36rem, transparent 0.4rem) center / 2.6rem 100% repeat-x,
+    var(--pad-dark);
+}
+
+.leaf {
+  flex: none;
+  padding: 1.25rem 1.5rem 1rem;
+  background: var(--pad);
+  transform-origin: 8% 0;
+}
+.leaf-weekday { font-size: 1.5rem; line-height: 1.2; }
+.leaf-number {
+  margin-left: -0.04em;
+  font-size: clamp(8rem, 14vw, 12.5rem);
+  font-weight: 300;
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+  font-variant-numeric: lining-nums;
+}
+.leaf-month { font-size: 1.125rem; }
+.leaf-other { margin-top: 0.15rem; color: var(--ink-soft); }
+.leaf.torn { position: absolute; top: 2.5rem; left: 0; right: 0; pointer-events: none; z-index: 2; }
+
+.agenda { flex: 1; overflow-y: auto; padding: 0.25rem 0.75rem; }
+.agenda-empty { padding: 0.75rem; color: var(--ink-soft); }
+
+.festivals { padding: 0 0.75rem; font-size: 1.125rem; font-weight: 600; }
+.festivals.day-off { color: var(--danger); }
+.festival-note { padding: 0 0.75rem 0.5rem; color: var(--ink-soft); font-size: 0.9375rem; }
+
+.agenda-item {
+  display: grid;
+  grid-template-columns: 0.75rem 1fr;
+  gap: 0 0.75rem;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+}
+.agenda-item:hover { background: var(--paper); }
+.agenda-item :focus-visible, .agenda-item:focus-visible { outline-offset: -3px; }
+.agenda-item::before {
+  content: "";
+  grid-row: 1 / span 3;
+  width: 0.75rem;
+  border-radius: 3px;
+  background: oklch(var(--bar-l) 0.1 var(--c));
+}
+.agenda-title { font-weight: 600; overflow-wrap: anywhere; }
+.agenda-time { color: var(--ink-soft); font-size: 0.9375rem; }
+.agenda-notes { font-size: 0.9375rem; white-space: pre-line; overflow-wrap: anywhere; }
+
+.add {
+  flex: none;
+  margin: 1rem 1.5rem 1.5rem;
+  padding: 0.8rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.add:hover { background: var(--accent-dark); }
+
+/* ---------- Month ---------- */
+
+.month { display: flex; flex-direction: column; min-width: 0; }
+
+.bar {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+h1 { font-size: clamp(1.75rem, 3.4vw, 2.75rem); font-weight: 600; line-height: 1.1; letter-spacing: -0.015em; }
+
+/* Fixed heights here keep AD, BS and Nepali lined up when you switch. */
+.heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 1rem; }
+.heading h1 { height: 2.75rem; line-height: 2.75rem; white-space: nowrap; }
+.heading .subtitle { grid-column: 1 / -1; min-height: 1.45em; }
+.subtitle { color: var(--ink-soft); }
+[lang="ne"] { letter-spacing: 0; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.switch { display: flex; margin-left: 0.5rem; }
+.controls .switch button:first-child { border-radius: 8px 0 0 8px; }
+.controls .switch button:last-child { border-radius: 0 8px 8px 0; margin-left: -1px; }
+.controls .switch [aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.controls button, .heading button, .actions button {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--cell);
+}
+.controls button:hover, .heading button:hover, .actions button:hover { border-color: var(--ink); }
+.controls .step { width: 2.75rem; padding: 0; }
+.controls .step.flip { background: var(--accent); color: var(--accent-ink); }
+.step svg {
+  display: block; width: 1.4rem; margin: auto;
+  fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
+}
+
+.weekdays, .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.weekdays { height: 2.3rem; line-height: 1.5rem; padding: 0.4rem 0; color: var(--ink-soft); }
+.weekdays span { padding-left: 0.6rem; }
+
+.grid { flex: 1; grid-auto-rows: minmax(6.5rem, 1fr); }
+
+.day {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 0.35rem;
+  border-radius: 6px;
+  background: var(--cell);
+  cursor: pointer;
+}
+.day.outside { background: var(--cell-out); }
+.day.outside .day-number { color: var(--ink-soft); }
+.day:hover { box-shadow: inset 0 0 0 1px var(--line); }
+.day.selected { box-shadow: inset 0 0 0 2px var(--accent); }
+.day.drop { background: color-mix(in srgb, var(--accent) 14%, var(--cell)); box-shadow: inset 0 0 0 2px var(--ink); }
+
+.day-top { display: flex; align-items: flex-start; justify-content: space-between; }
+.day-other { padding: 0.15rem 0.3rem; color: var(--ink-soft); font-size: 0.875rem; }
+
+.day-number {
+  min-width: 1.9rem;
+  height: 1.9rem;
+  padding: 0 0.3rem;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-size: 1.125rem;
+  text-align: center;
+}
+/* Nepali numerals are drawn smaller than English ones, so enlarge them. */
+.nepali .day-number { font-size: 1.45rem; line-height: 1.9rem; }
+.weekdays:lang(ne) { font-size: 1.125rem; }
+.leaf:lang(ne) .leaf-month { font-size: 1.3rem; }
+
+/* Saturday is the weekly holiday in Nepal, printed red on Nepali calendars. */
+.holiday .day-number, .bs .saturday .day-number { color: var(--danger); }
+.grid .day.today .day-number { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+
+.chip {
+  flex: none;
+  display: flex;
+  gap: 0.35rem;
+  width: 100%;
+  padding: 0 0.4rem;
+  border: 0;
+  border-radius: 4px;
+  background: oklch(var(--chip-l) var(--chip-c) var(--c));
+  color: oklch(var(--chip-ink-l) var(--chip-ink-c) var(--c));
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: grab;
+}
+.chip:hover { box-shadow: inset 0 0 0 1px currentColor; }
+.chip.dragged { opacity: 0.4; }
+.chip-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip-time { flex: none; }
+.festival {
+  overflow: hidden;
+  padding: 0 0.4rem;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.holiday .festival { color: var(--danger); }
+.more { padding-left: 0.4rem; color: var(--ink-soft); font-size: 0.875rem; }
+
+/* ---------- Editor ---------- */
+
+dialog {
+  width: min(31rem, calc(100vw - 1.5rem));
+  max-height: calc(100vh - 1.5rem);
+  padding: 0;
+  border: 0;
+  border-radius: 6px 6px 18px 6px;
+  background: var(--cell);
+  color: var(--ink);
+}
+dialog::backdrop { background: rgb(12 18 32 / 0.6); }
+form { display: grid; gap: 0.9rem; padding: 1.25rem 1.5rem 1.5rem; }
+h2 { font-size: 1.5rem; font-weight: 600; }
+
+.field { display: grid; gap: 0.3rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.field input:not([type="radio"]), .field select, .field textarea {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--ink-soft);
+  border-radius: 6px;
+  background: var(--cell);
+}
+.field textarea { resize: vertical; }
+.field input:disabled { opacity: 0.45; }
+.row { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 0.75rem; }
+.bs-row { grid-template-columns: 1fr 1.6fr 0.8fr; }
+.result { min-height: 5rem; padding: 0.9rem 1rem; border-radius: 6px; background: var(--paper); }
+.result-main { font-size: 1.5rem; font-weight: 600; }
+.month-days { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem 0.75rem; }
+.hint { margin-top: -0.5rem; color: var(--ink-soft); font-size: 0.9375rem; }
+.error { color: var(--danger); font-weight: 600; }
+
+.colors legend { padding: 0; margin-bottom: 0.3rem; }
+.swatches { display: flex; gap: 0.6rem; }
+.swatches input {
+  appearance: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin: 0;
+  border-radius: 6px;
+  background: oklch(0.72 0.13 var(--c));
+  cursor: pointer;
+}
+.swatches input:checked { box-shadow: 0 0 0 3px var(--cell), 0 0 0 5px var(--ink); }
+.swatches input:focus-visible { outline-offset: 6px; }
+
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.6rem; margin-top: 0.35rem; }
+.actions .left { margin-right: auto; }
+.actions .delete { margin-right: auto; color: var(--danger); }
+.actions .save { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.actions .save:hover { background: var(--accent-dark); }
+.actions .save:disabled { opacity: 0.5; cursor: default; }
+
+/* ---------- Messages ---------- */
+
+.toasts {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 10;
+  display: grid;
+  gap: 0.6rem;
+  width: min(24rem, calc(100vw - 2.5rem));
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.75rem 0.75rem 1rem;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--paper);
+}
+.toast p { flex: 1; overflow-wrap: anywhere; }
+.toast button {
+  flex: none;
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: none;
+}
+.toast :focus-visible { outline-color: var(--paper); }
+
+/* ---------- Smaller screens ---------- */
+
+@media (max-width: 900px) {
+  .app { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; padding: 1rem; }
+  .month { order: -1; }
+  .sheet { position: relative; top: 0; height: auto; min-height: 0; }
+  .leaf-number { font-size: 7rem; }
+  .grid { flex: none; }
+}
+
+@media (max-width: 600px) {
+  .app { padding: 0.75rem; }
+  .weekdays, .grid { gap: 3px; }
+  .weekdays span { padding: 0; text-align: center; }
+  .grid { grid-auto-rows: 3.9rem; }
+  .day { align-items: center; padding: 0.2rem; }
+  /* Too narrow for text: show plain bars. Tap the day to read them below. */
+  .chip { width: 70%; height: 5px; padding: 0; background: oklch(0.7 0.13 var(--c)); pointer-events: none; }
+  .chip > *, .more, .festival { display: none; }
+  .month-days { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .switch { margin-left: auto; }
+  .day-top { justify-content: center; }
+  .day-other { display: none; }
+  .bs-row { grid-template-columns: 1fr 1fr; }
+  .bs-row .field:nth-child(2) { grid-column: 1 / -1; order: -1; }
+  .row { grid-template-columns: 1fr 1fr; }
+  .row .wide { grid-column: 1 / -1; }
+}

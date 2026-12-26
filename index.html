@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My calendar</title>
+  <meta name="description" content="AD and Nepali Bikram Sambat calendar with a date converter, festivals, public holidays, events and reminders.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='3' y='5' width='26' height='24' rx='4' fill='%232f353c'/><path d='M10 2v7M22 2v7' stroke='%23999' stroke-width='3'/><rect x='8' y='14' width='16' height='10' fill='white'/></svg>">
+  <script>
+    // Set the theme before the page paints, so it doesn't flash the wrong one.
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem('calendar.theme'); } catch (e) {}
+      var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+
+    <!-- The tear-off sheet: the selected day and its events -->
+    <aside class="sheet" aria-label="Selected day">
+      <div class="binding" aria-hidden="true"></div>
+      <div class="leaf" id="leaf">
+        <p class="leaf-weekday" id="leafWeekday"></p>
+        <p class="leaf-number" id="leafNumber"></p>
+        <p class="leaf-month" id="leafMonth"></p>
+        <p class="leaf-other" id="leafOther" lang="en"></p>
+      </div>
+      <div class="agenda">
+        <ul id="festivals" class="festivals"></ul>
+        <p id="festivalNote" class="festival-note" hidden></p>
+        <ul id="agendaList" class="agenda-list"></ul>
+        <p id="agendaEmpty" class="agenda-empty">Nothing planned for this day.</p>
+      </div>
+      <button type="button" class="add" id="addBtn">Add event</button>
+    </aside>
+
+    <main class="month">
+      <header class="bar">
+        <div class="heading">
+          <h1 id="monthTitle" aria-live="polite"></h1>
+          <button type="button" id="languageBtn"></button>
+          <p class="subtitle" id="monthSubtitle"></p>
+        </div>
+        <div class="controls">
+          <button type="button" id="prevBtn" class="step" aria-label="Previous month">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+          </button>
+          <button type="button" id="todayBtn">Today</button>
+          <button type="button" id="nextBtn" class="step" aria-label="Next month">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+          </button>
+          <div class="switch" role="group" aria-label="Calendar">
+            <button type="button" id="adBtn">AD</button>
+            <button type="button" id="bsBtn">BS</button>
+          </div>
+          <button type="button" id="convertBtn">Convert date</button>
+          <button type="button" id="themeBtn"></button>
+        </div>
+      </header>
+      <div class="weekdays" id="weekdays" aria-hidden="true"></div>
+      <div class="grid" id="grid"></div>
+    </main>
+  </div>
+
+  <dialog id="editor" aria-labelledby="editorTitle">
+    <form id="eventForm" novalidate>
+      <h2 id="editorTitle">Add event</h2>
+
+      <label class="field">
+        <span>Title</span>
+        <input id="fTitle" type="text" maxlength="100" autocomplete="off">
+      </label>
+
+      <div class="row bs-row" id="fBsDate" role="group" aria-label="Nepali date"></div>
+      <div class="row">
+        <label class="field wide">
+          <span>Date</span>
+          <input id="fDate" type="date" min="1900-01-01" max="2999-12-31">
+        </label>
+        <label class="field">
+          <span>Starts</span>
+          <input id="fStart" type="time">
+        </label>
+        <label class="field">
+          <span>Ends</span>
+          <input id="fEnd" type="time">
+        </label>
+      </div>
+      <p class="hint">Leave the times empty for an all-day event.</p>
+
+      <label class="field">
+        <span>Reminder</span>
+        <select id="fReminder">
+          <option value="">No reminder</option>
+          <option value="0">When it starts</option>
+          <option value="5">5 minutes before</option>
+          <option value="15">15 minutes before</option>
+          <option value="60">1 hour before</option>
+          <option value="1440">1 day before</option>
+        </select>
+      </label>
+      <p class="hint" id="reminderHint" hidden></p>
+
+      <fieldset class="field colors">
+        <legend>Color</legend>
+        <div id="fColors" class="swatches"></div>
+      </fieldset>
+
+      <label class="field">
+        <span>Notes</span>
+        <textarea id="fNotes" rows="3" maxlength="1000"></textarea>
+      </label>
+
+      <p class="error" id="formError" role="alert" hidden></p>
+
+      <div class="actions">
+        <button type="button" class="delete" id="deleteBtn">Delete event</button>
+        <button type="button" id="cancelBtn">Cancel</button>
+        <button type="submit" class="save" id="saveBtn">Save event</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="converter" aria-labelledby="converterTitle">
+    <form id="converterForm" novalidate>
+      <h2 id="converterTitle">Convert date</h2>
+      <label class="field">
+        <span>English date (AD)</span>
+        <input id="cAd" type="date">
+      </label>
+      <div class="row bs-row" id="cBs" role="group" aria-label="Nepali date"></div>
+      <div class="result" aria-live="polite">
+        <p class="result-main" id="cResultMain"></p>
+        <p id="cResult"></p>
+        <p id="cEstimate" hidden>This year is an estimate and may be off by a day or two. Correct it when Nepal's official calendar is published.</p>
+      </div>
+      <div class="actions">
+        <button type="button" id="correctBtn" class="left">Correct a BS year</button>
+        <button type="button" id="cClose">Close</button>
+        <button type="submit" class="save" id="cGo">Show in calendar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="yearEditor" aria-labelledby="yearTitle">
+    <form id="yearForm" novalidate>
+      <h2 id="yearTitle">Correct a BS year</h2>
+      <label class="field">
+        <span>Year (BS)</span>
+        <select id="yYear"></select>
+      </label>
+      <p id="yStatus"></p>
+      <div id="yMonths" class="month-days" role="group" aria-label="Days in each month"></div>
+      <p id="yTotal" aria-live="polite"></p>
+      <div class="actions">
+        <button type="button" id="yReset" class="delete" hidden>Remove correction</button>
+        <button type="button" id="yCancel">Cancel</button>
+        <button type="submit" class="save" id="ySave">Save year</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+  <script src="calendar-updates.js"></script>
+  <script src="nepali-date.js"></script>
+  <script src="holidays.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
